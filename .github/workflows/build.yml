@@ -1,0 +1,37 @@
+name: Build KernelSU for OnePlus 11
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Build Environment
+        run: |
+          sudo apt update && sudo apt install -y bc build-essential flex bison libssl-dev libelf-dev clang lld llvm
+          
+      - name: Pull Kernel Source
+        run: |
+          git clone --depth=1 https://github.com/LineageOS/android_kernel_oneplus_sm8550 -b lineage-21 kernel-src
+          
+      - name: Integrate KernelSU
+        run: |
+          cd kernel-src
+          curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -
+          
+      - name: Build Kernel
+        run: |
+          cd kernel-src
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          make kalama_defconfig
+          make -j$(nproc) LLVM=1 LLVM_IAS=1
+          
+      - name: Upload Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image
+          path: kernel-src/out/arch/arm64/boot/Image
